@@ -1,6 +1,6 @@
 name = "LocalSignalAttributes"
 uuid = "0a92bf9b-4da3-44e8-9286-830175b27cf8"
-version = "1.0.3"
+version = "1.0.4"
 authors = ["Akshika Rohatgi <akshikarohatgi@utexas.edu>, Sergey Fomel <sergey.fomel@beg.utexas.edu>"]
 
 [deps]
