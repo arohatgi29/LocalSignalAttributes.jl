@@ -15,3 +15,9 @@ julia> using Pkg
 
 julia> Pkg.add("LocalSignalAttributes")
 ```
+
+## API reference
+
+```@autodocs
+Modules = [LocalSignalAttributes]
+```
