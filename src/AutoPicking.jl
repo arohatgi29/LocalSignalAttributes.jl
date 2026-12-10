@@ -1,4 +1,167 @@
-# automatic picking
+using LocalSignalAttributes
+
+"""
+    find_minimum(ic, nc, jc, c, prob)
+
+    Find the minimum of a quadratic approximation given the current index `ic`, the number of elements `nc`,
+    the jump `jc`, the central value `c`, and the probe vector `prob`.
+    Returns the minimum value and its corresponding index.
+"""
+function find_minimum(ic, nc, jc, c, prob::Vector)    
+    if 1==ic
+		ic += 1
+		fm, f0, fp = c, prob[ic], prob[ic+1]
+	elseif nc==ic
+		ic -= 1
+		fm, f0, fp = prob[ic-1], prob[ic], c
+    else
+		fm, f0, fp = prob[ic-1], c, prob[ic+1]
+	end
+
+	ic += jc
+    a = fm+fp-2*f0
+	
+    if a <= 0.0 # /* no minimum 
+		if fm < f0 && fm < fp
+		    return fm, ic-1
+		end 
+		if fp < f0 && fp < fm
+		    return fp, ic+1
+		end 
+		return f0, ic
+	end
+	
+    b = 0.5*(fm-fp)
+    a = b/a
+	
+    if a > 1.0
+		return fp, ic+1
+	end
+    if a < -1.0
+		return fm, ic-1
+	end
+    if f0 < 0.5*b*a
+		return f0, ic
+	end
+	
+    f0 -= 0.5*b*a
+    return f0, ic+a
+end
+
+"""
+    dynprog(i0, scan; an=1.0, gate=3)
+
+    Perform dynamic programming to find the optimal path through the 2D `scan` array starting from index `i0`.
+    The `an` parameter controls the pseudo-slowness, and `gate` limits the search window.
+    Returns the next positions, the path indices, and the time array.
+"""
+function dynprog(i0, scan; an=1.0, gate=3)
+	n1, n2 = size(scan)
+	# pseudo-slowness
+	weight = exp.(-scan') # transpose
+	T = eltype(scan)
+	dist = Array{T}(undef, n2)
+	prev = similar(dist)
+	next = similar(dist)
+	what = similar(weight)
+	prob = Array{T}(undef, 2*gate-1)
+	time = similar(weight)
+	
+	for i2 in 1:n2
+		dist[i2] = sqrt((i2-1)^2+an^2)
+	end
+
+	for i2 in 1:n2
+		w = 0.5*(weight[i2,1]+weight[i0,1])
+		time[i2,1] = abs(i2-i0)*w
+	end
+	
+	for i2 in 1:n2
+		w = 0.5*(weight[i2,2]+weight[i0,1])
+		prev[i2] = dist[1+abs(i2-i0)]*w
+		what[i2,2] = i0
+		time[i2,2] = prev[i2]
+	end
+	
+    for i1 in 3:n1
+		for i2 in 1:n2
+		    w = weight[i2, i1]
+		    ib = max(i2-gate,0)
+		    ie = min(i2+gate,n2+1)
+		    c = typemax(T) # infinity
+	    	ic = 0
+	    	for i in ib+1:ie-1
+				w2 = 0.5*(w+weight[i,i1-1])
+				d = dist[1+abs(i2-i)]*w2+prev[i]
+				it = i-ib
+				if (d < c) 
+		    		c =	d
+				    ic = it
+				end
+				prob[it]=d
+			end
+	    	next[i2], what[i2, i1] = find_minimum(ic,ie-ib-1,ib,c,prob)
+		end
+		prev = deepcopy(next)
+		time[:,i1] = prev
+	end
+	return next, what, time
+end
+
+"""
+    interpolate(f, slice)
+
+    Perform linear interpolation on the 1D `slice` array at fractional index `f`.
+    Returns the interpolated value.
+"""
+function interpolate(f, slice::AbstractVector{T}) where T <: Real
+	# linear interpolation
+	n = length(slice)
+    k = floor(Int, f)
+	
+    if (k > n-1) 
+		return slice[n]
+	end
+    if (k < 1) 
+		return slice[1]
+	end
+
+	w = f-k
+    return slice[k]*(1.0-w) + slice[k+1]*w
+end
+
+"""
+    dynprog_traj(next, what)
+
+    Extract the trajectory from the dynamic programming results.
+    `next` contains the next positions, and `what` contains the path indices.
+    Returns the trajectory as an array of indices.
+"""
+function dynprog_traj(next, what)
+	n2, n1 = size(what)
+	T = eltype(what)
+	traj = Array{T}(undef, n1)
+
+    # minimum at the bottom 
+	c, fc = findmin(next)
+
+    for i1 in n1:-1:1
+		traj[i1]=fc
+		fc = interpolate(fc, @view(what[:,i1]))
+	end
+	
+	return traj
+end
+
+"""
+    autopick(scan; an=1.0, gate=3, smooth=true, o2=0.0, d2=1.0, vel0=o2, radius=[1, 1])
+
+    Perform automatic picking on the 3D `scan` array.
+    The `an` parameter controls the pseudo-slowness, `gate` limits the search window,
+    `smooth` enables smoothing, `o2` and `d2` define the coordinate transformation,
+    `vel0` is the initial velocity, and `radius` controls the smoothing radius.
+    Returns the picked positions.
+"""
 function autopick(scan; an=1.0, gate=3, smooth=true, o2=0.0, d2=1.0, vel0=o2, radius=[1, 1])
 
     n = size(scan)
