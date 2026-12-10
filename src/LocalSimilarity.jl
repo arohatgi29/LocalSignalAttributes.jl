@@ -1,5 +1,16 @@
 using LocalSignalAttributes
 
+"""
+Compute the local similarity between two signals.
+
+Arguments:
+- `one`: First signal array
+- `two`: Second signal array
+- `radius`: Radius for shaping regularization (smoothing)
+
+Returns:
+- Local similarity array of the same size as `one` and `two`
+"""
 function local_similarity(one, two, radius)
 	n = length(one)
 	sim = similar(one)

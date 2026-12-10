@@ -8,11 +8,8 @@ using LinearAlgebra
 include("Ai2refl.jl")
 include("Conjgrad.jl")
 include("Deriv.jl")
-include("Doubleint.jl")
-include("Fold.jl")
 include("Ricker.jl")
 include("Smooth.jl")
-include("Smooth1D.jl")
 include("SmoothDivision.jl")
 include("Hilbert.jl")
 include("LocalFrequency.jl")
@@ -41,6 +38,7 @@ export conjgrad,
        local_frequency,
        local_similarity,
        warpscan,
+       warpscan1
        autopick,
        depth2time
 end

@@ -1,4 +1,19 @@
-function smooth_division(numerator::Array, denominator::Array, radius::Vector{Int}; niter=100)
+using LinearAlgebra
+using LocalSignalAttributes
+
+"""
+    Smooth division using conjugate gradient method.
+
+Arguments:
+- `numerator`: Numerator array
+- `denominator`: Denominator array
+- `radius`: Smoothing radius
+- `niter`: Number of iterations (default: 100)
+
+Returns:
+- Array representing the smooth division result
+"""
+function smooth_division(numerator::AbstractArray, denominator::AbstractArray, radius::Vector{Int}; niter=100)
     n = length(numerator)
     p0 = similar(numerator)
     fill!(p0, zero(eltype(p0)))
@@ -8,7 +23,6 @@ function smooth_division(numerator::Array, denominator::Array, radius::Vector{In
         return p0
     end
     norm = sqrt(n/norm)
-    @show norm
     # weighting function
     weight(x) = x .* denominator * norm
     return conjgrad(weight, weight, x -> smooth(x, radius), numerator * norm, p0; ϵ=1.0, niter=niter, tolerance=1.0e-7)

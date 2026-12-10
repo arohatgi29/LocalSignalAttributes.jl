@@ -1,10 +1,10 @@
 using LinearAlgebra
 
 function conjgrad(forward::Function, adjoint::Function, shaping::Function, 
-                  d::Array, p0::Array; ϵ=1.0, niter=1, tolerance=1.0e-7)
+                  d::AbstractArray, p0::AbstractArray; ϵ=1.0, niter=1, tolerance=1.0e-7)
     "Conjugate-gradient algorithm for shaping regularization"
 
-    p = deepcopy(p0)
+    p = copy(p0)
     x = shaping(p)
     T = eltype(x)
     r = forward(x) .- d

@@ -37,9 +37,9 @@ using Test
 
 # [TEST CASE 3]: Test for smooth function
    input_smooth = [
-       1 2 3;
-       4 5 6;
-       7 8 9
+       1.0 2.0 3.0;
+       4.0 5.0 6.0;
+       7.0 8.0 9.0
    ]
    nb = [1, 1]
    expected_output_smooth = [1.0 2.0 3.0; 4.0 5.0 6.0; 7.0 8.0 9.0]
