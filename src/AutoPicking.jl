@@ -7,45 +7,55 @@ using LocalSignalAttributes
     the jump `jc`, the central value `c`, and the probe vector `prob`.
     Returns the minimum value and its corresponding index.
 """
-function find_minimum(ic, nc, jc, c, prob::Vector)    
-    if 1==ic
+function find_minimum(ic::Integer, nc::Integer, jc::Integer, c::T, prob::Vector{T}) where T <: AbstractFloat
+    # c is the central value at the current index prob[ic]
+    # fm, f0, fp represent the values at the previous, current, and next indices respectively
+    if 1==ic # left boundary
 		ic += 1
 		fm, f0, fp = c, prob[ic], prob[ic+1]
-	elseif nc==ic
+	elseif nc==ic # right boundary
 		ic -= 1
 		fm, f0, fp = prob[ic-1], prob[ic], c
     else
 		fm, f0, fp = prob[ic-1], c, prob[ic+1]
 	end
 
+    # jump to the absolute index based on the current index and the jump value
 	ic += jc
+
+    # problem setting: f(x) = 2*a*x^2 - b*x + f0, where a and b are computed from fm, f0, fp
+    # f(-1) = fm, f(0) = f0, f(1) = fp
+
+    # compute the quadratic coefficient for the parabola fitting
     a = fm+fp-2*f0
 	
-    if a <= 0.0 # /* no minimum 
-		if fm < f0 && fm < fp
+    if a <= 0.0 # no quadratic minimum 
+		if fm < f0 && fm < fp # fm is the minimum
 		    return fm, ic-1
 		end 
-		if fp < f0 && fp < fm
+		if fp < f0 && fp < fm # fp is the minimum
 		    return fp, ic+1
 		end 
 		return f0, ic
 	end
 	
-    b = 0.5*(fm-fp)
-    a = b/a
+    b = (fm-fp)/2
+    x = b/a
 	
-    if a > 1.0
+    # check if outside the interval [-1, 1]
+    if x > one(T)
 		return fp, ic+1
 	end
-    if a < -1.0
+    if x < -one(T)
 		return fm, ic-1
 	end
-    if f0 < 0.5*b*a
+
+    f0 -= b*x/2
+    if f0 < zero(T) # must be positive
 		return f0, ic
 	end
 	
-    f0 -= 0.5*b*a
-    return f0, ic+a
+    return f0, ic+x
 end
 
 """
@@ -91,7 +101,7 @@ function dynprog(i0, scan; an=1.0, gate=3)
 		    c = typemax(T) # infinity
 	    	ic = 0
 	    	for i in ib+1:ie-1
-				w2 = 0.5*(w+weight[i,i1-1])
+				w2 = (w+weight[i,i1-1])/2
 				d = dist[1+abs(i2-i)]*w2+prev[i]
 				it = i-ib
 				if (d < c) 
@@ -154,7 +164,7 @@ function dynprog_traj(next, what)
 end
 
 """
-    autopick(scan; an=1.0, gate=3, smooth=true, o2=0.0, d2=1.0, vel0=o2, radius=[1, 1])
+    autopick(scan; an=1.0, gate=3, smooth=true, o2=0.0, d2=1.0, start=o2, radius=[1, 1])
 
     Perform automatic picking on the 3D `scan` array.
     The `an` parameter controls the pseudo-slowness, `gate` limits the search window,
@@ -162,7 +172,7 @@ end
     `vel0` is the initial velocity, and `radius` controls the smoothing radius.
     Returns the picked positions.
 """
-function autopick(scan; an=1.0, gate=3, smooth=true, o2=0.0, d2=1.0, vel0=o2, radius=[1, 1])
+function autopick(scan; an=1.0, gate=3, smooth=true, o2=0.0, d2=1.0, start=o2, radius=[1, 1])
 
     n = size(scan)
     if length(n) < 3
@@ -177,7 +187,7 @@ function autopick(scan; an=1.0, gate=3, smooth=true, o2=0.0, d2=1.0, vel0=o2, ra
         ampl = similar(pick)
     end
 
-    i0 = min(max(1, round(Int, 1.0 + (vel0 - o2) / d2)), n2)
+    i0 = min(max(1, round(Int, 1.0 + (start - o2) / d2)), n2)
 
     for i3 in 1:n3
         slice = scan[:, :, i3] # 2D slice
@@ -204,8 +214,8 @@ function autopick(scan; an=1.0, gate=3, smooth=true, o2=0.0, d2=1.0, vel0=o2, ra
     pick = (pick .- 1) * d2 .+ o2
 
     if smooth
-        pick = (pick .- vel0) .* ampl
-        pick = smooth_division(pick, ampl, radius) .+ vel0
+        pick = (pick .- start) .* ampl
+        pick = smooth_division(pick, ampl, radius) .+ start
     end
 
     return pick

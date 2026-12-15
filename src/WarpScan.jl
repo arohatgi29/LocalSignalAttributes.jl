@@ -1,4 +1,5 @@
 using LocalSignalAttributes
+using Interpolations
 
 """
 Compute the local similarity between a warped input signal and another signal.
@@ -69,3 +70,28 @@ function warpscan1(inp, oth, time, gamma; radius=[1, 1])
 
 	return local_similarity(warp, other, radius)
 end
+
+"""
+	warp1
+
+    Perform 1D warping of the input signal `inp` according to the stretch/squeeze factors `gamma`.
+    Returns the warped signal array of the same size as `inp`.
+"""
+function warp1(inp, time, gamma)
+	n1, n2 = size(inp)
+	warped = similar(inp)
+	
+	for i2 in 1:n2 # loop over traces
+		intp = cubic_spline_interpolation(time, inp[:, i2])
+		for i1 in 1:n1
+			τ = time[i1]*gamma[i1,i2]
+			if time[1] <= τ <= time[n1]
+				warped[i1, i2] = intp(τ)
+			else
+				warped[i1, i2] = zero(eltype(inp))
+			end
+		end
+	end
+
+	return warped
+end	
