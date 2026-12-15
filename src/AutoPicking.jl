@@ -23,7 +23,7 @@ function find_minimum(ic::Integer, nc::Integer, jc::Integer, c::T, prob::Vector{
     # jump to the absolute index based on the current index and the jump value
 	ic += jc
 
-    # problem setting: f(x) = 2*a*x^2 - b*x + f0, where a and b are computed from fm, f0, fp
+    # problem setting: f(x) = a/2*x^2 - b*x + f0, where a and b are computed from fm, f0, fp
     # f(-1) = fm, f(0) = f0, f(1) = fp
 
     # compute the quadratic coefficient for the parabola fitting
@@ -50,12 +50,69 @@ function find_minimum(ic::Integer, nc::Integer, jc::Integer, c::T, prob::Vector{
 		return fm, ic-1
 	end
 
-    f0 -= b*x/2
-    if f0 < zero(T) # must be positive
+    if f0 < b*x/2 # must be positive
 		return f0, ic
 	end
 	
-    return f0, ic+x
+    return f0-b*x/2, ic+x
+end
+
+"""
+    find_minimum(ic, nc, jc, c, prob, m, p)
+
+    Find the minimum of a quadratic approximation given the current index `ic`, the number of elements `nc`,
+    the jump `jc`, the central value `c`, and the probe vector `prob`.
+    Assumes non-uniform spacing with distances `m` and `p` to the previous and next points, respectively.
+    Returns the minimum value and its corresponding index.
+"""
+function find_minimum(ic::Integer, nc::Integer, jc::Integer, c::T, prob::Vector{T}, m, p) where T <: AbstractFloat
+    # c is the central value at the current index prob[ic]
+    # fm, f0, fp represent the values at the previous, current, and next indices respectively
+    if 1==ic # left boundary
+		ic += 1
+		fm, f0, fp = c, prob[ic], prob[ic+1]
+	elseif nc==ic # right boundary
+		ic -= 1
+		fm, f0, fp = prob[ic-1], prob[ic], c
+    else
+		fm, f0, fp = prob[ic-1], c, prob[ic+1]
+	end
+
+    # jump to the absolute index based on the current index and the jump value
+	ic += jc
+
+    # problem setting: f(x) = a/2*x^2 - b*x + f0, where a and b are computed from fm, f0, fp
+    # f(-m) = fm, f(0) = f0, f(p) = fp
+
+    # compute the quadratic coefficient for the parabola fitting
+    a = ((m*fp + p*fm)/(m+p) - f0)*2/(m*p)
+	
+    if a <= 0.0 # no quadratic minimum 
+		if fm < f0 && fm < fp # fm is the minimum
+		    return fm, ic-1
+		end 
+		if fp < f0 && fp < fm # fp is the minimum
+		    return fp, ic+1
+		end 
+		return f0, ic
+	end
+	
+    b = ((p*p*fm - m*m*fp)/(m+p) + f0*(m-p))/(m*p)
+    x = b/a
+	
+    # check if outside the interval [-m, p]
+    if x > p
+		return fp, ic+1
+	end
+    if x < -m
+		return fm, ic-1
+	end
+    
+    if f0 < b*x/2 # must be positive
+		return f0, ic
+	end
+	
+    return f0-b*x/2, ic+x
 end
 
 """
