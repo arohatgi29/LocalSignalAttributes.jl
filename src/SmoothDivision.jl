@@ -19,11 +19,12 @@ function smooth_division(numerator::AbstractArray, denominator::AbstractArray, r
     fill!(p0, zero(eltype(p0)))
     # normalization
     norm = denominator ⋅ denominator
-    if norm == 0.0
+    if iszero(norm)
         return p0
     end
     norm = sqrt(n/norm)
+    scale = denominator * norm
     # weighting function
-    weight(x) = x .* denominator * norm
+    weight(x) = x .* scale
     return conjgrad(weight, weight, x -> smooth(x, radius), numerator * norm, p0; ϵ=1.0, niter=niter, tolerance=1.0e-7)
 end 
