@@ -11,12 +11,12 @@ Arguments:
 Returns:
 - Local similarity array of the same size as `one` and `two`
 """
-function local_similarity(one, two, radius)
+function local_similarity(one, two, radius; verb=false)
 	n = length(one)
 	sim = similar(one)
 	
-	rat1 = smooth_division(one, two, radius)
-	rat2 = smooth_division(two, one, radius)
+	rat1 = smooth_division(one, two, radius; verb=verb)
+	rat2 = smooth_division(two, one, radius; verb=verb)
 
 	# make it sharper
 	for i in 1:n

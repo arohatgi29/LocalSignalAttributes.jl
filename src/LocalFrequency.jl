@@ -92,7 +92,7 @@ end
 
     Computes the local frequency of a 1D signal using the Hilbert transform and derivative filter.
 """
-function local_frequency(trace::Array, radius::Int; order=100, niter=100, dt=nothing)
+function local_frequency(trace::Array, radius::Int; order=100, niter=100, dt=nothing, verb=false)
         hilb = hilbert(trace; order=order)
         dtrace = deriv(trace, order)
         dhilb = deriv(hilb, order)
@@ -106,7 +106,7 @@ function local_frequency(trace::Array, radius::Int; order=100, niter=100, dt=not
                 den[i] = trace[i]*trace[i] + hilb[i]*hilb[i]
             end
         end
-        phase = smooth_division(num, den, radius; niter=niter)
+        phase = smooth_division(num, den, [radius]; niter=niter, verb=verb)
         if dt != nothing
             phase /= (2*π*dt) # convert to Hertz
         end

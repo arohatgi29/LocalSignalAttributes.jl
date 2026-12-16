@@ -214,4 +214,61 @@ using Test
       @test LocalSignalAttributes.ai2refl(ai) ≈ [0.0, 0.5, 0.0, -0.5, 0.0]
       @test all(LocalSignalAttributes.ai2refl(fill(2.0, 10)) .== 0)
    end
+
+# [TEST CASE 13]: Amplitude balancing
+   @testset "abalance" begin
+      x = [sin(0.25i) * exp(-0.01i) for i in 1:100]
+      # 2D: other is input scaled by 2, so the weight is 2 and the balanced input matches other
+      X = hcat(x, 0.5 .* x)
+      balanced, weight = abalance(X, 2 .* X, [5, 1])
+      @test size(balanced) == size(X) && size(weight) == size(X)
+      @test all(abs.(weight .- 2) .< 0.01)
+      @test isapprox(balanced, 2 .* X; rtol=1e-2)
+      # 1D method with an integer radius
+      balanced, weight = abalance(x, 3 .* x, 5)
+      @test size(weight) == size(x)
+      @test all(abs.(weight .- 3) .< 0.015)
+      @test isapprox(balanced, 3 .* x; rtol=1e-2)
+   end
+
+# [TEST CASE 14]: Local frequency of a 1D trace
+   @testset "local_frequency 1D" begin
+      t = range(0, 1, length=500)
+      trace = cos.(2π * 20 .* t)
+      # a 20 Hz cosine has a local frequency of 20 Hz away from the ends
+      @test all(abs.(local_frequency(collect(trace), 5; dt=step(t))[50:450] .- 20) .< 0.5)
+   end
+
+# [TEST CASE 15]: Verbosity flag
+   @testset "verb" begin
+      # run f with stdout redirected, and return what it printed
+      function printed(f)
+         mktemp() do path, io
+            redirect_stdout(f, io)
+            flush(io)
+            read(path, String)
+         end
+      end
+      x = [sin(0.25i) * exp(-0.01i) for i in 1:50]
+      y = [cos(0.3i) for i in 1:50]
+      time = range(0.0, 1.0, length=50)
+      gamma = range(0.95, 1.05, length=3)
+
+      # quiet by default
+      @test isempty(printed(() -> conjgrad(identity, identity, identity, ones(5), zeros(5); niter=3)))
+      @test isempty(printed(() -> smooth_division(x, y, [3])))
+      @test isempty(printed(() -> local_similarity(x, y, [3])))
+      @test isempty(printed(() -> warpscan1(x, y, time, gamma; radius=[3, 1])))
+      @test isempty(printed(() -> warpscan(hcat(x, x), hcat(y, y), time, gamma; radius=[3, 1, 1])))
+      @test isempty(printed(() -> abalance(x, 2 .* x, 3)))
+
+      # verb=true reports the conjugate-gradient iterations
+      @test occursin("iter", printed(() -> conjgrad(identity, identity, identity, ones(5), zeros(5); niter=3, verb=true)))
+      @test occursin("iter", printed(() -> smooth_division(x, y, [3]; verb=true)))
+      @test occursin("iter", printed(() -> local_similarity(x, y, [3]; verb=true)))
+      @test occursin("iter", printed(() -> warpscan1(x, y, time, gamma; radius=[3, 1], verb=true)))
+      @test occursin("iter", printed(() -> warpscan(hcat(x, x), hcat(y, y), time, gamma; radius=[3, 1, 1], verb=true)))
+      @test occursin("iter", printed(() -> abalance(x, 2 .* x, 3; verb=true)))
+      @test occursin("iter", printed(() -> abalance(hcat(x, x), hcat(y, y), [3, 1]; verb=true)))
+   end
 end

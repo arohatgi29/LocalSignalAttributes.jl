@@ -9,11 +9,12 @@ Arguments:
 - `denominator`: Denominator array
 - `radius`: Smoothing radius
 - `niter`: Number of iterations (default: 100)
+- `verb`: Verbosity flag (default: false)
 
 Returns:
 - Array representing the smooth division result
 """
-function smooth_division(numerator::AbstractArray, denominator::AbstractArray, radius::Vector{Int}; niter=100)
+function smooth_division(numerator::AbstractArray, denominator::AbstractArray, radius::Vector{Int}; niter=100, verb=false)
     n = length(numerator)
     p0 = similar(numerator)
     fill!(p0, zero(eltype(p0)))
@@ -26,5 +27,5 @@ function smooth_division(numerator::AbstractArray, denominator::AbstractArray, r
     scale = denominator * norm
     # weighting function
     weight(x) = x .* scale
-    return conjgrad(weight, weight, x -> smooth(x, radius), numerator * norm, p0; ϵ=1.0, niter=niter, tolerance=1.0e-7)
+    return conjgrad(weight, weight, x -> smooth(x, radius), numerator * norm, p0; ϵ=1.0, niter=niter, tolerance=1.0e-7, verb=verb)
 end 

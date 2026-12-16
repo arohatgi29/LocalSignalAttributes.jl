@@ -15,7 +15,7 @@ Returns:
 - Local similarity array of size (n1, length(gamma), n2)
 """
 function warpscan(inp::AbstractMatrix{T}, oth::AbstractMatrix{T}, 
-	              time::AbstractRange, gamma::AbstractRange; radius=[1,1,1]) where T <: Real
+	              time::AbstractRange, gamma::AbstractRange; radius=[1,1,1], verb=false) where T <: Real
 	n1, n2 = size(inp)
 	ng = length(gamma)
 	tmin, tmax = time[1], time[end]
@@ -36,7 +36,7 @@ function warpscan(inp::AbstractMatrix{T}, oth::AbstractMatrix{T},
 		end
 	end
 
-	return local_similarity(warp, other, radius)
+	return local_similarity(warp, other, radius; verb=verb)
 end
 
 """
@@ -52,7 +52,7 @@ Arguments:
 Returns:
 - Local similarity array of size (n1, length(gamma))
 """
-function warpscan1(inp::AbstractVector{T}, oth::AbstractVector{T}, time::AbstractRange, gamma::AbstractRange; radius=[1, 1]) where T <: Real
+function warpscan1(inp::AbstractVector{T}, oth::AbstractVector{T}, time::AbstractRange, gamma::AbstractRange; radius=[1, 1], verb=false) where T <: Real
 	n1 = length(inp)
 	ng = length(gamma)
 	tmin, tmax = time[1], time[end]
@@ -71,7 +71,7 @@ function warpscan1(inp::AbstractVector{T}, oth::AbstractVector{T}, time::Abstrac
 		end
 	end
 
-	return local_similarity(warp, other, radius)
+	return local_similarity(warp, other, radius; verb=verb)
 end
 
 """

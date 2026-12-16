@@ -26,5 +26,6 @@ export conjgrad,
        warpscan,
        warpscan1,
        warp1,
+       abalance,
        autopick
 end
