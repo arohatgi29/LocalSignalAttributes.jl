@@ -285,6 +285,37 @@ function interpolate(f, slice::AbstractVector{T}) where T <: Real
     return slice[k]*(1.0-w) + slice[k+1]*w
 end
 
+
+"""
+    interpolate(f, slice, coord)
+
+    Perform linear interpolation on the 1D `slice` array at fractional index `f`,
+    using the coordinate array `coord` for spacing.
+    Returns the interpolated value.
+"""
+function interpolate(f, slice::AbstractVector{T}, coord::Array) where T <: Real
+	# linear interpolation with coordinate spacing
+	n = length(slice)
+
+    k = n
+    for i in 1:n
+        if f < coord[i]
+            k = i-1
+            break
+        end
+    end
+ 
+    if (k > n-1) 
+		return slice[n]
+	end
+    if (k < 1) 
+		return slice[1]
+	end
+
+	w = (f - coord[k]) / (coord[k+1] - coord[k])
+    return slice[k]*(1.0-w) + slice[k+1]*w
+end
+
 """
     dynprog_traj(next, what)
 
@@ -292,17 +323,38 @@ end
     `next` contains the next positions, and `what` contains the path indices.
     Returns the trajectory as an array of indices.
 """
-function dynprog_traj(next, what)
+function dynprog_traj(next::AbstractVector{T}, what::AbstractMatrix{T}) where T <: Real
 	n2, n1 = size(what)
-	T = eltype(what)
+	traj = Array{T}(undef, n1)
+
+    # minimum at the bottom 
+	c, fc = findmin(next)   
+
+    for i1 in n1:-1:1 # got back to the top layer
+		traj[i1]=fc
+		fc = interpolate(fc, @view(what[:,i1]))
+	end
+	
+	return traj
+end
+
+"""
+    dynprog_traj(next, what)
+
+    Extract the trajectory from the dynamic programming results.
+    `next` contains the next positions, and `what` contains the path indices.
+    Returns the trajectory as an array of indices.
+"""
+function dynprog_traj(next::AbstractVector{T}, what::AbstractMatrix{T}, coord::Array) where T <: Real
+	n2, n1 = size(what)
 	traj = Array{T}(undef, n1)
 
     # minimum at the bottom 
 	c, fc = findmin(next)
 
-    for i1 in n1:-1:1
+    for i1 in n1:-1:1 # got back to the top layer
 		traj[i1]=fc
-		fc = interpolate(fc, @view(what[:,i1]))
+		fc = interpolate(fc, @view(what[:,i1]), coord)
 	end
 	
 	return traj
