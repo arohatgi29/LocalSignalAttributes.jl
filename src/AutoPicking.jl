@@ -197,7 +197,7 @@ function dynprog(i0::Integer, scan::AbstractMatrix{T}, coord::Array; an=1.0, gat
 	n1, n2 = size(scan)
 	# pseudo-slowness
 	weight = exp.(-scan') # exponential of the negative transpose
-	dist = Array{T}(undef, n2)
+	dist = Array{T}(undef, n2, n2)
 	prev = similar(dist)
 	next = similar(dist)
 	what = similar(weight)
@@ -206,7 +206,11 @@ function dynprog(i0::Integer, scan::AbstractMatrix{T}, coord::Array; an=1.0, gat
 	
     # precompute distance between two points inside one layer
 	for i2 in 1:n2
-		dist[i2] = sqrt((i2-1)^2+an^2)
+        dist[i2, i2] = an 
+        for j2 in i2+1:n2
+		    dist[i2, j2] = sqrt((coord[i2]-coord[j2])^2+an^2)
+            dist[j2, i2] = dist[i2, j2]  # symmetric matrix
+        end
 	end
 
     # initialize the first layer of the time array based on the starting index i0
@@ -214,14 +218,14 @@ function dynprog(i0::Integer, scan::AbstractMatrix{T}, coord::Array; an=1.0, gat
         # average slowness inside the first layer
 		w = (weight[i2,1]+weight[i0,1])/2 
         # travel time from i0 to i2 in the first layer
-		time[i2,1] = abs(i2-i0)*w 
+		time[i2,1] = abs(coord[i2]-coord[i0])*w 
 	end
 	
 	for i2 in 1:n2
         # average slowness between the first and the second layer
-		w = (weight[i2,2]+weight[i0,1])/2 
+		w = (weight[i2,2] + weight[i0,1])/2 
         # travel time from i0 in the first layer to i2 in the second layer
-		prev[i2] = dist[1+abs(i2-i0)]*w
+		prev[i2] = dist[i2, i0]*w
         # where the ray comes from in the previous layer
 		what[i2,2] = i0
 		time[i2,2] = prev[i2]
@@ -236,20 +240,22 @@ function dynprog(i0::Integer, scan::AbstractMatrix{T}, coord::Array; an=1.0, gat
 	    	ic = 0
 	    	for i in ib+1:ie-1
                 # average slowness between the current and previous layer
-				w2 = (w+weight[i,i1-1])/2
+				w2 = (w + weight[i,i1-1])/2
                 # traveltime from the previous layer to the current layer
-				d = dist[1+abs(i2-i)]*w2+prev[i]
+				d = dist[i2, i]*w2 + prev[i]
                 # index relative to the beginning of the search window
 				it = i-ib 
                 prob[it]=d
 				if (d < c) 
                     # find minimal travel time and its index within the search window
 		    		c =	d  
-				    ic = it
+				    ic = i
 				end
 			end
             # refine the minimum travel time within the search window   
-	    	next[i2], what[i2, i1] = find_minimum(ic,ie-ib-1,ib,c,prob)
+            m = ic > 1 ? coord[ic] - coord[ic-1] : zero(T)
+            p = ic < n2 ? coord[ic+1] - coord[ic] : zero(T)
+	    	next[i2], what[i2, i1] = find_minimum(ic-ib,ie-ib-1,ib,c,prob, m, p)
 		end
 		prev .= next
 		time[:,i1] .= prev
