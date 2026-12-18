@@ -152,6 +152,7 @@ function dynprog(i0::Integer, scan::AbstractMatrix{T}; an=1.0, gate=3) where T <
         # average slowness inside the first layer
 		w = (weight[i2,1]+weight[i0,1])/2 
         # travel time from i0 to i2 in the first layer
+        what[i2,1] = i0
 		time[i2,1] = abs(i2-i0)*w 
 	end
 	
@@ -218,6 +219,7 @@ function dynprog(i0::Integer, scan::AbstractMatrix{T}, coord::AbstractVector; an
         # average slowness inside the first layer
 		w = (weight[i2,1]+weight[i0,1])/2 
         # travel time from i0 to i2 in the first layer
+        what[i2,1] = coord[i0]
 		time[i2,1] = abs(coord[i2]-coord[i0])*w 
 	end
 	
