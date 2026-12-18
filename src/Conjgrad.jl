@@ -1,28 +1,33 @@
-using LinearAlgebra
+"""
+Double-precision dot product for arrays
+"""
+dsdot(x, y) = sum(i -> Float64(x[i]) * Float64(y[i]), eachindex(x, y))
 
-function conjgrad(forward::Function, adjoint::Function, shaping::Function, 
+"""
+Conjugate-gradient algorithm for shaping regularization
+"""
+function conjgrad(forw::Function, adj::Function, shaping::Function, 
                   d::AbstractArray, p0::AbstractArray; 
                   ϵ=1.0, niter=1, tolerance=1.0e-7, verb=false)
-    "Conjugate-gradient algorithm for shaping regularization"
 
     p = copy(p0)
-    x = shaping(p)
+    x = copy(shaping(p))
     T = eltype(x)
-    r = forward(x) .- d
+    r = forw(x) .- d
     λ = T(ϵ)
     sp, sx, sr = similar(p), similar(x), similar(r)
     gp, gx, gr = similar(p), similar(x), similar(r)
-    gnp, g0 = zero(Float64), zero(Float64)
+    gnp, g0 = zero(Float64), zero(Float64)   # must persist across iterations
 
     for iter in 1:niter
-        gx .= adjoint(r) .- λ .* x
+        gx .= adj(r) .- λ .* x
         gp .= shaping(gx) .+ λ .* p
         gx .= shaping(gp)
-        gr .= forward(gx)
+        gr .= forw(gx)
 
-        gn = gp ⋅ gp
+        gn = dsdot(gp, gp)
         if verb
-            @show iter, gn
+            @show iter, T(gn)
         end
         if iszero(gn)
             break
@@ -49,8 +54,8 @@ function conjgrad(forward::Function, adjoint::Function, shaping::Function,
 
         gnp = gn
 
-        α = sr ⋅ sr + λ * (sp ⋅ sp - sx ⋅ sx)
-        α = -gn / α
+        α = dsdot(sr, sr) + λ * (dsdot(sp, sp) - dsdot(sx, sx))
+        α = T(-gn / α)
 
         @. p = p + α * sp
         @. x = x + α * sx

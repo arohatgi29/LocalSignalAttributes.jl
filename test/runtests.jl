@@ -1,4 +1,5 @@
 using LocalSignalAttributes
+using LinearAlgebra
 using Test
 
 @testset "LocalSignalAttributes.jl" begin
@@ -12,28 +13,59 @@ using Test
     0.19267479532138973, -0.11027749899418057, 0.017917851955732096,-0.003977750622246393 ]
     @test ricker(input; dt, f) ≈ expected_output_ricker
 
-# [TEST CASE 2]: Test case for conjgrad function
-#   forward(x)  = x
-#   adjoint(x)  = x.^2
-#   shaping(x)  = x
+# [TEST CASE 2]: Tests for conjgrad (shaping-regularization CG)
+   @testset "conjgrad" begin
+      # deterministic, well-conditioned overdetermined operator (20×8)
+      A = [sin(0.7i + 1.3j) + (i == j ? 2.0 : 0.0) for i in 1:20, j in 1:8]
+      d = [cos(0.37i) for i in 1:20]
+      forw(x) = A * x
+      adj(r) = transpose(A) * r
 
-#   ϵ           = 0.1
-#   d           = Float64[-1, 2, 1, 1, 0, 2, 0]
-#   p0          = Float64[0, 0, 2, 0, 1, 0, 0]
-#   niter       = 10
-#   tolerance   = 1e-6
+      # identity shaping -> plain least squares; also guards against
+      # x aliasing p when shaping returns its argument unchanged
+      p0 = zeros(8)
+      x = conjgrad(forw, adj, identity, d, p0; niter=20, tolerance=1e-14)
+      @test x ≈ A \ d rtol=1e-8
+      @test p0 == zeros(8)                      # starting model not mutated
 
-#   expected_output_conj = [
-#      -7.373967719272078,
-#      -34.70109831720396,
-#      -5.373967719272078,
-#      -7.869552947935355,
-#      -6.373967719272078,
-#      -34.70109831720396,
-#      0.0
-#   ]
+      # symmetric shaping H with ‖H‖ ≤ 1: matches the closed form
+      # x = [λ I + H²(AᵀA − λ I)]⁻¹ H² Aᵀ d  (shaping applied as H and Hᵀ)
+      B = [1.0 / (1 + abs(i - j)) for i in 1:8, j in 1:8]
+      H = B / opnorm(B)
+      for λ in (0.5, 2.0)
+         x = conjgrad(forw, adj, v -> H * v, d, zeros(8); ϵ=λ, niter=50, tolerance=1e-14)
+         S = H * H
+         @test x ≈ (λ * I + S * (transpose(A) * A - λ * I)) \ (S * transpose(A) * d) rtol=1e-6
+      end
 
-#   @test conjgrad(forward, adjoint, shaping, d, p0; ϵ=ϵ, niter=niter, tolerance=tolerance, verb=true) ≈ expected_output_conj
+      # early stopping: more iterations than needed give the same answer
+      x1 = conjgrad(forw, adj, identity, d, zeros(8); niter=20)
+      x2 = conjgrad(forw, adj, identity, d, zeros(8); niter=200)
+      @test x1 ≈ x2
+
+      # zero data -> zero gradient -> returns the (zero) starting model
+      @test conjgrad(forw, adj, identity, zeros(20), zeros(8); niter=5) == zeros(8)
+
+      # multidimensional arrays: elementwise weighting w .* x on a matrix
+      w = [1.0 + 0.1i + 0.2j for i in 1:6, j in 1:4]
+      dm = [sin(0.5i) * cos(0.3j) for i in 1:6, j in 1:4]
+      xm = conjgrad(x -> w .* x, r -> w .* r, identity, dm, zeros(6, 4); niter=50, tolerance=1e-14)
+      @test size(xm) == (6, 4)
+      @test xm ≈ dm ./ w rtol=1e-8
+
+      # Float32 input stays Float32 and agrees with the Float64 solution
+      A32 = Float32.(A)
+      x32 = conjgrad(x -> A32 * x, r -> transpose(A32) * r, identity, Float32.(d), zeros(Float32, 8); niter=20)
+      @test eltype(x32) == Float32
+      @test x32 ≈ A \ d rtol=1e-4
+
+      # dsdot accumulates Float32 products in Float64
+      u = Float32[1.0f8, 1.0, -1.0f8]
+      v = Float32[1.0, 1.0, 1.0]
+      @test LocalSignalAttributes.dsdot(u, v) === 1.0
+      @test foldl(+, u .* v) == 0.0f0                         # Float32 accumulation loses the 1
+      @test_throws DimensionMismatch LocalSignalAttributes.dsdot(ones(3), ones(4))
+   end
 
 # [TEST CASE 3]: Test for smooth function
    input_smooth = [
