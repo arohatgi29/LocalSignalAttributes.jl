@@ -1,5 +1,4 @@
 using LinearAlgebra
-using LocalSignalAttributes
 
 """
     Smooth division using conjugate gradient method.

@@ -1,5 +1,3 @@
-using LocalSignalAttributes
-
 """
     Digital Hilbert transform
 

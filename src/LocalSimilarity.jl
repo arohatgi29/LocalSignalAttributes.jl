@@ -1,5 +1,3 @@
-using LocalSignalAttributes
-
 """
 Compute the local similarity between two signals.
 

@@ -208,6 +208,130 @@ using Test
       @test all(p .≈ 170.0)
    end
 
+# [TEST CASE 11b]: Automatic picking on a nonuniform grid
+   @testset "autopick nonuniform" begin
+      AP = LocalSignalAttributes
+
+      @testset "nround" begin
+         c = [0.0, 1.0, 3.0, 4.0]
+         # index of the nearest coordinate
+         for (x, k) in ((0.4, 1), (0.6, 2), (1.4, 2), (1.9, 2), (2.1, 3), (2.6, 3), (3.2, 3), (3.8, 4))
+            @test AP.nround(x, c) == k
+         end
+         # coordinates on the grid map to their own index
+         for k in eachindex(c)
+            @test AP.nround(c[k], c) == k
+         end
+         # clamped to 1:length(coord) outside the grid
+         @test AP.nround(-1.0, c) == 1
+         @test AP.nround(9.0, c) == 4
+         # a uniform grid matches rounding of the fractional index
+         u = collect(100.0 .+ 10.0 .* (0:9))
+         for x in (98.0, 103.0, 107.0, 131.0, 166.0, 200.0)
+            @test AP.nround(x, u) == clamp(round(Int, 1 + (x - 100) / 10), 1, 10)
+         end
+         # ranges work as coordinates
+         @test AP.nround(2.6, 0.0:1.0:5.0) == 4
+      end
+
+      @testset "interpolate with coordinates" begin
+         c = [0.0, 1.0, 3.0, 4.0]
+         v = [10.0, 20.0, 40.0, 50.0]
+         @test AP.interpolate(0.0, v, c) ≈ 10.0
+         @test AP.interpolate(2.0, v, c) ≈ 30.0
+         @test AP.interpolate(3.5, v, c) ≈ 45.0
+         # constant extrapolation outside the grid
+         @test AP.interpolate(-1.0, v, c) == 10.0
+         @test AP.interpolate(4.0, v, c) == 50.0
+         @test AP.interpolate(7.0, v, c) == 50.0
+         # a uniform grid 1:n reproduces index-based interpolation
+         x = [sin(0.7i) for i in 1:10]
+         for f in (1.0, 2.3, 5.5, 9.9)
+            @test AP.interpolate(f, x, collect(1.0:10.0)) ≈ AP.interpolate(f, x)
+         end
+      end
+
+      @testset "find_minimum with spacing" begin
+         # unit spacing with coordinates 1:n reproduces the uniform version
+         prob = [3.0, 1.0, 2.0]
+         for (ic, c) in ((2, 1.0), (1, 3.0), (3, 2.0))
+            @test all(AP.find_minimum(ic, 3, 0, c, prob, [1.0, 2.0, 3.0]) .≈ AP.find_minimum(ic, 3, 0, c, prob))
+         end
+         # exact minimum of a parabola sampled at -m, 0, p; the spacing m, p comes from coord,
+         # and the location is returned as a coordinate
+         f(x) = (x - 0.3)^2 + 1
+         m, p = 0.5, 2.0
+         coord = [9.5, 10.0, 12.0]
+         prob = [f(-m), f(0.0), f(p)]
+         v, x = AP.find_minimum(2, 3, 0, prob[2], prob, coord)
+         @test v ≈ 1.0
+         @test x ≈ 10.3
+         # the jump shifts the stencil within coord
+         v, x = AP.find_minimum(2, 3, 2, prob[2], prob, [0.0, 1.0, 9.5, 10.0, 12.0])
+         @test v ≈ 1.0
+         @test x ≈ 10.3
+         # at either edge of the search window the stencil moves inward, and the spacing with it
+         for (ic, c) in ((1, prob[1]), (3, prob[3]))
+            v, x = AP.find_minimum(ic, 3, 1, c, prob, [0.0, 9.5, 10.0, 12.0, 20.0])
+            @test v ≈ 1.0
+            @test x ≈ 10.3
+         end
+         # minimum beyond the next point: return the next point
+         g(x) = (x - 3)^2
+         prob = [g(-m), g(0.0), g(p)]
+         @test all(AP.find_minimum(2, 3, 0, prob[2], prob, coord) .≈ (g(p), 12.0))
+         # minimum beyond the previous point: return the previous point
+         h(x) = (x + 2)^2
+         prob = [h(-m), h(0.0), h(p)]
+         @test all(AP.find_minimum(2, 3, 0, prob[2], prob, coord) .≈ (h(-m), 9.5))
+         # no convexity: return the smallest sample
+         prob = [1.0, 2.0, 1.5]
+         @test all(AP.find_minimum(2, 3, 0, prob[2], prob, coord) .≈ (1.0, 9.5))
+         prob = [2.0, 2.5, 1.5]
+         @test all(AP.find_minimum(2, 3, 0, prob[2], prob, coord) .≈ (1.5, 12.0))
+      end
+
+      n1, n2 = 50, 15
+      scan = [exp(-((i2 - 8)^2) / 4) for i1 in 1:n1, i2 in 1:n2]  # ridge at column 8
+
+      @testset "dynprog with coordinates" begin
+         # with coordinates 1:n2, coordinates and indices coincide
+         coord = collect(1.0:n2)
+         for i0 in (3, 8)
+            next, what, time = AP.dynprog(i0, scan, coord)
+            unext, uwhat, utime = AP.dynprog(i0, scan)
+            @test next ≈ unext
+            @test what[:, 2:end] ≈ uwhat[:, 2:end]  # column 1 is never set
+            @test time ≈ utime
+            @test AP.dynprog_traj(next, what, coord) ≈ AP.dynprog_traj(unext, uwhat)
+         end
+      end
+
+      @testset "autopick with coordinates" begin
+         # with coordinates 1:n2, matches the uniform version with o2=1
+         coord = collect(1.0:n2)
+         @test autopick(scan, coord; smooth=false, start=3.0) ≈ autopick(scan; smooth=false, o2=1.0, start=3.0)
+         @test autopick(scan, coord; start=3.0, radius=[3, 1]) ≈ autopick(scan; o2=1.0, start=3.0, radius=[3, 1])
+         # a uniform grid o2 + d2*(0:n2-1) matches the uniform version
+         # (distances are in coordinate units, so an scales with d2)
+         coord = collect(100.0 .+ 10.0 .* (0:n2-1))
+         @test autopick(scan, coord; an=10.0, smooth=false, start=130.0) ≈ autopick(scan; smooth=false, o2=100.0, d2=10.0, start=130.0)
+         @test autopick(scan, coord; an=10.0, start=130.0, radius=[3, 1]) ≈ autopick(scan; o2=100.0, d2=10.0, start=130.0, radius=[3, 1])
+         # a genuinely nonuniform grid: the pick moves onto the ridge at coordinate 5
+         c = [0.0, 0.5, 1.0, 2.0, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0, 7.5, 8.0, 9.0, 10.0, 11.0]
+         s = [exp(-((c[i2] - 5.0)^2) / 2) for i1 in 1:n1, i2 in 1:n2]
+         p = autopick(s, c; smooth=false, start=5.0)
+         @test size(p) == (n1, 1)
+         @test all(p .≈ 5.0)
+         p = autopick(s, c; smooth=false, start=2.0)
+         @test p[1] ≈ 2.0
+         @test all(abs.(p[10:end] .- 5.0) .< 0.1)
+         p = autopick(s, c; start=2.0, radius=[3, 1])
+         @test all(isfinite, p)
+         @test all(abs.(p[10:end] .- 5.0) .< 0.1)
+      end
+   end
+
 # [TEST CASE 12]: Acoustic impedance to reflectivity
    @testset "ai2refl" begin
       ai = [1.0, 1.0, 3.0, 3.0, 1.0]
