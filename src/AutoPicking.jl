@@ -408,11 +408,11 @@ function autopick(scan; an=1.0, gate=3, smooth=true, o2=0.0, d2=1.0, start=o2, r
         end
     end
 
-    pick = (pick .- 1) * d2 .+ o2
+    pick .= (pick .- 1) * d2 .+ o2
 
     if smooth
-        pick = (pick .- start) .* ampl
-        pick = smooth_division(pick, ampl, radius) .+ start
+        pick .= (pick .- start) .* ampl
+        pick .= smooth_division(pick, ampl, radius) .+ start
     end
 
     return pick
