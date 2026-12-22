@@ -59,12 +59,10 @@ using Test
       @test eltype(x32) == Float32
       @test x32 ≈ A \ d rtol=1e-4
 
-      # dsdot accumulates Float32 products in Float64
-      u = Float32[1.0f8, 1.0, -1.0f8]
-      v = Float32[1.0, 1.0, 1.0]
-      @test LocalSignalAttributes.dsdot(u, v) === 1.0
-      @test foldl(+, u .* v) == 0.0f0                         # Float32 accumulation loses the 1
-      @test_throws DimensionMismatch LocalSignalAttributes.dsdot(ones(3), ones(4))
+      # norm2 (sum of squares) accumulates Float32 products in Float64
+      u = Float32[1.0f4, 1.0]
+      @test LocalSignalAttributes.norm2(u) === 1.00000001e8
+      @test foldl(+, u .* u) == 1.0f8                         # Float32 accumulation loses the 1
    end
 
 # [TEST CASE 3]: Test for smooth function

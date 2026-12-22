@@ -1,7 +1,7 @@
 """
-Double-precision dot product for arrays
+Double-precision squared L2 norm of a vector
 """
-dsdot(x, y) = sum(i -> Float64(x[i]) * Float64(y[i]), eachindex(x, y))
+norm2(x) = sum(v -> abs2(Float64(v)), x)
 
 """
 Conjugate-gradient algorithm for shaping regularization
@@ -25,7 +25,7 @@ function conjgrad(forw::Function, adj::Function, shaping::Function,
         gx .= shaping(gp)
         gr .= forw(gx)
 
-        gn = dsdot(gp, gp)
+        gn = norm2(gp)
         if verb
             @show iter, T(gn)
         end
@@ -54,7 +54,7 @@ function conjgrad(forw::Function, adj::Function, shaping::Function,
 
         gnp = gn
 
-        α = dsdot(sr, sr) + λ * (dsdot(sp, sp) - dsdot(sx, sx))
+        α = norm2(sr) + λ * (norm2(sp) - norm2(sx))
         α = T(-gn / α)
 
         @. p = p + α * sp
