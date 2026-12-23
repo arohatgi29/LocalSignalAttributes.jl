@@ -26,6 +26,7 @@ function smooth_division(numerator::AbstractArray, denominator::AbstractArray, r
     scale = denominator * norm
     # weighting function (self-adjoint, so forward and adjoint are the same)
     weight!(forw, input, output) = (@. output = scale * input)
+    # shaping function (self-adjoint, so forward and adjoint are the same)
     shape!(input) = smooth!(input, radius)
     conjgrad!(weight!, shape!, numerator * norm, p0, x; 
               ϵ=1.0, niter=niter, tolerance=1.0e-7, verb=verb)
