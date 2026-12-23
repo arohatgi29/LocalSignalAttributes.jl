@@ -1,17 +1,7 @@
 using LocalSignalAttributes
-using LinearAlgebra
 using Test
 
 @testset "LocalSignalAttributes.jl" begin
-
-# [TEST CASE 1]:  Test case for ricker function
-    input = [0, 0, 0, 1, 0, 0, 0]  
-    dt = 0.1                        
-    f = 10.0                       
-
-    expected_output_ricker = [-0.003977750622246395, 0.01791785195573209,  -0.11027749899418056, 
-    0.19267479532138973, -0.11027749899418057, 0.017917851955732096,-0.003977750622246393 ]
-    @test ricker(input; dt, f) ≈ expected_output_ricker
 
 # [TEST CASE 2]: Tests for conjgrad (shaping-regularization CG)
    @testset "conjgrad" begin
@@ -31,11 +21,12 @@ using Test
       # symmetric shaping H with ‖H‖ ≤ 1: matches the closed form
       # x = [λ I + H²(AᵀA − λ I)]⁻¹ H² Aᵀ d  (shaping applied as H and Hᵀ)
       B = [1.0 / (1 + abs(i - j)) for i in 1:8, j in 1:8]
-      H = B / opnorm(B)
+      H = B / maximum(sum(B; dims=1))            # B is symmetric, so its max column sum bounds ‖B‖
+      Id = one(B)                               # identity matrix
       for λ in (0.5, 2.0)
          x = conjgrad(forw, adj, v -> H * v, d, zeros(8); ϵ=λ, niter=50, tolerance=1e-14)
          S = H * H
-         @test x ≈ (λ * I + S * (transpose(A) * A - λ * I)) \ (S * transpose(A) * d) rtol=1e-6
+         @test x ≈ (λ * Id + S * (transpose(A) * A - λ * Id)) \ (S * transpose(A) * d) rtol=1e-6
       end
 
       # early stopping: more iterations than needed give the same answer
@@ -360,13 +351,6 @@ using Test
          @test all(isfinite, p)
          @test all(abs.(p[10:end] .- 5.0) .< 0.1)
       end
-   end
-
-# [TEST CASE 12]: Acoustic impedance to reflectivity
-   @testset "ai2refl" begin
-      ai = [1.0, 1.0, 3.0, 3.0, 1.0]
-      @test LocalSignalAttributes.ai2refl(ai) ≈ [0.0, 0.5, 0.0, -0.5, 0.0]
-      @test all(LocalSignalAttributes.ai2refl(fill(2.0, 10)) .== 0)
    end
 
 # [TEST CASE 13]: Amplitude balancing

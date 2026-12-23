@@ -1,13 +1,12 @@
 module LocalSignalAttributes
+# This module provides a collection of functions for local signal attributes
+# including smoothing, local frequency estimation, local similarity computation, and more.
 
-# Imports
-using FFTW
-using LinearAlgebra
+# external dependencies
+using Interpolations
 
 # Includes
-include("Ai2refl.jl")
 include("Conjgrad.jl")
-include("Ricker.jl")
 include("Smooth.jl")
 include("SmoothDivision.jl")
 include("LocalFrequency.jl")
@@ -18,7 +17,6 @@ include("AutoPicking.jl")
 
 # Exports
 export conjgrad, 
-       ricker, 
        smooth, 
        smooth_division,
        local_frequency,

@@ -1,5 +1,3 @@
-using Interpolations
-
 """
 Compute the local similarity between a warped input signal and another signal.
 

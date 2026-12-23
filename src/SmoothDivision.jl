@@ -1,5 +1,3 @@
-using LinearAlgebra
-
 """
     Smooth division using conjugate gradient method.
 
@@ -18,7 +16,7 @@ function smooth_division(numerator::AbstractArray, denominator::AbstractArray, r
     p0 = similar(numerator)
     fill!(p0, zero(eltype(p0)))
     # normalization
-    norm = denominator ⋅ denominator
+    norm = sum(abs2, denominator)
     if iszero(norm)
         return p0
     end
