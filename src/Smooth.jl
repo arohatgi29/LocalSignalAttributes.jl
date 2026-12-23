@@ -108,15 +108,16 @@ Smoothing of a 1D signal by triangle filtering with reflecting boundaries (in-pl
 
 Arguments:
 - `x`: Input signal array to be modified in place
+- `t`: Temporary array for intermediate computations (of length `length(x) + 2*nb`) - must be preallocated
 - `nb`: Smoothing radius
 - `der`: Boolean flag indicating whether to compute derivatives (default: false)
 
 Returns:
 - Nothing (modifies `x` in place)
 """
-function smooth!(x::AbstractArray{T}, nb::Int, der=false) where T <: Real
+function smooth!(x::AbstractArray{T}, t::Vector{T}, nb::Int, der=false) where T <: Real
     n = length(x)
-    t = zeros(T,n+2*nb)
+    fill!(t, zero(T))
     for i in 1:n
         xi = x[i]/(nb*nb)
         t[i] -= xi
@@ -140,13 +141,22 @@ Returns:
 """
 function smooth(x::AbstractArray, nb::Array{Int}, der=false)
     y = copy(x)
+    smooth!(y, nb, der)
+    return y
+end
+
+"""
+Multidimensional smoothing of an array (in-place version).
+"""
+function smooth!(x::AbstractArray, nb::Array{Int}, der=false)
     dmax = length(nb)
     # loop over dimensions
     for dim in 1:dmax
         dims = Tuple(d for d in 1:dmax if d != dim)
-        for inp in eachslice(y; dims=dims)
-            smooth!(inp, nb[dim], der)
+        rect = nb[dim]
+        t = zeros(eltype(x), size(x, dim)+2*rect)
+        for inp in eachslice(x; dims=dims)
+            smooth!(inp, t, rect, der)
         end
     end
-    return y
 end

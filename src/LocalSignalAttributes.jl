@@ -17,7 +17,9 @@ include("AutoPicking.jl")
 
 # Exports
 export conjgrad, 
+       conjgrad!,
        smooth, 
+       smooth!,
        smooth_division,
        local_frequency,
        local_similarity,

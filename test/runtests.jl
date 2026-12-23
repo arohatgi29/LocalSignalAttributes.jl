@@ -56,6 +56,76 @@ using Test
       @test foldl(+, u .* u) == 1.0f8                         # Float32 accumulation loses the 1
    end
 
+# [TEST CASE 2b]: Tests for conjgrad! (in-place version)
+   @testset "conjgrad!" begin
+      A = [sin(0.7i + 1.3j) + (i == j ? 2.0 : 0.0) for i in 1:20, j in 1:8]
+      d = [cos(0.37i) for i in 1:20]
+      # operator!(forward, input, output) overwrites output
+      matrix_op(A) = (forward, inp, out) -> (out .= forward ? A * inp : transpose(A) * inp; nothing)
+
+      # no shaping -> plain least squares
+      d0 = copy(d)
+      p, x = zeros(8), fill(NaN, 8)             # the initial contents of x are ignored
+      conjgrad!(matrix_op(A), identity, d, p, x; niter=20, tolerance=1e-14)
+      @test x ≈ A \ d rtol=1e-8
+      @test p ≈ x                               # x = shaping(p)
+      @test d == d0                             # data not mutated
+
+      # symmetric shaping, zero and nonzero starting models: matches the closed form
+      B = [1.0 / (1 + abs(i - j)) for i in 1:8, j in 1:8]
+      H = B / maximum(sum(B; dims=1))
+      Id = one(B)
+      S = H * H
+      shape!(v) = (v .= H * v; nothing)
+      for λ in (0.5, 2.0), p0 in (zeros(8), [0.3i - 1.0 for i in 1:8])
+         p, x = copy(p0), zeros(8)
+         conjgrad!(matrix_op(A), shape!, d, p, x; ϵ=λ, niter=50, tolerance=1e-14)
+         @test x ≈ (λ * Id + S * (transpose(A) * A - λ * Id)) \ (S * transpose(A) * d) rtol=1e-6
+         @test x ≈ H * p
+      end
+
+      # before convergence, every iteration count gives the same result as conjgrad
+      p0 = [0.3i - 1.0 for i in 1:8]
+      for niter in 0:4
+         p, x = copy(p0), zeros(8)
+         conjgrad!(matrix_op(A), shape!, d, p, x; ϵ=0.5, niter)
+         @test x ≈ conjgrad(v -> A * v, r -> transpose(A) * r, v -> H * v, d, p0; ϵ=0.5, niter)
+      end
+
+      # zero data -> zero gradient -> stays at the (zero) starting model
+      p, x = zeros(8), ones(8)
+      conjgrad!(matrix_op(A), identity, zeros(20), p, x; niter=5)
+      @test x == zeros(8)
+      @test p == zeros(8)
+
+      # multidimensional arrays
+      w = [1.0 + 0.1i + 0.2j for i in 1:6, j in 1:4]
+      dm = [sin(0.5i) * cos(0.3j) for i in 1:6, j in 1:4]
+      x = zeros(6, 4)
+      conjgrad!((forward, inp, out) -> (out .= w .* inp), identity, dm, zeros(6, 4), x; niter=50, tolerance=1e-14)
+      @test x ≈ dm ./ w rtol=1e-8
+
+      # in-place triangle smoothing as the shaping operator
+      w = [1.0 + 0.5sin(0.2i) for i in 1:60]
+      ds = [cos(0.1i) for i in 1:60]
+      x = zeros(60)
+      conjgrad!((forward, inp, out) -> (out .= w .* inp), v -> smooth!(v, zeros(68), 4), ds, zeros(60), x; niter=10)
+      @test x ≈ conjgrad(v -> w .* v, v -> w .* v, v -> smooth(v, 4), ds, zeros(60); niter=10)
+
+      # multidimensional in-place smoothing as the shaping operator
+      w = [1.0 + 0.5sin(0.2i) * cos(0.3j) for i in 1:30, j in 1:10]
+      ds = [cos(0.1i + 0.2j) for i in 1:30, j in 1:10]
+      p, x = zeros(30, 10), zeros(30, 10)
+      conjgrad!((forward, inp, out) -> (out .= w .* inp), v -> smooth!(v, [4, 2]), ds, p, x; niter=10)
+      @test x ≈ conjgrad(v -> w .* v, v -> w .* v, v -> smooth(v, [4, 2]), ds, zeros(30, 10); niter=10)
+      @test x ≈ smooth(p, [4, 2])               # x = shaping(p)
+
+      # Float32 arrays
+      x32 = zeros(Float32, 8)
+      conjgrad!(matrix_op(Float32.(A)), identity, Float32.(d), zeros(Float32, 8), x32; niter=20)
+      @test x32 ≈ A \ d rtol=1e-4
+   end
+
 # [TEST CASE 3]: Test for smooth function
    input_smooth = [
        1.0 2.0 3.0;
@@ -120,10 +190,22 @@ using Test
          # triangle smoothing with reflecting boundaries keeps constants and the total sum
          @test smooth(fill(3.0, 40), nb) ≈ fill(3.0, 40)
          @test sum(smooth(x, nb)) ≈ sum(x)
-         # in-place version matches the allocating one
-         y = copy(x)
-         LocalSignalAttributes.smooth!(y, nb)
+         # in-place version matches the allocating one; the work array t
+         # has length n + 2nb and its initial contents are ignored
+         y, t = copy(x), fill(NaN, 40 + 2nb)
+         smooth!(y, t, nb)
          @test y ≈ smooth(x, nb)
+         # the work array can be reused
+         y = reverse(x)
+         smooth!(y, t, nb)
+         @test y ≈ smooth(reverse(x), nb)
+         # derivative option
+         y = copy(x)
+         smooth!(y, t, nb, true)
+         @test y ≈ smooth(x, nb, true)
+         # a work array of the wrong length is an error
+         @test_throws BoundsError smooth!(copy(x), zeros(40 + 2nb - 1), nb)
+         @test_throws BoundsError smooth!(copy(x), zeros(40 + 2nb + 1), nb)
       end
       # smoothing reduces roughness
       noise = [isodd(i) ? 1.0 : -1.0 for i in 1:40]
@@ -142,6 +224,36 @@ using Test
       a0 = copy(a)
       smooth(a, [4, 3, 2])
       @test a == a0
+
+      # multidimensional in-place version: same result, written into the input array
+      y = copy(a)
+      smooth!(y, [4, 3, 2])
+      @test y ≈ expected
+      # radius 1 leaves the array unchanged
+      y = copy(a)
+      smooth!(y, [1, 1, 1])
+      @test y ≈ a
+      # radius 1 along one axis smooths only along the other
+      m = a[:, :, 1]
+      y = copy(m)
+      smooth!(y, [1, 3])
+      @test y ≈ mapslices(row -> smooth(row, 3), m; dims=2)
+      # constants and the total sum are preserved
+      y = fill(3.0, 20, 12)
+      smooth!(y, [4, 3])
+      @test y ≈ fill(3.0, 20, 12)
+      y = copy(m)
+      smooth!(y, [4, 3])
+      @test sum(y) ≈ sum(m)
+      # one radius for a vector matches the 1D method
+      y, y1 = copy(x), copy(x)
+      smooth!(y, [5])
+      smooth!(y1, zeros(50), 5)
+      @test y ≈ y1
+      # Float32 arrays
+      y = Float32.(a)
+      smooth!(y, [4, 3, 2])
+      @test y ≈ expected rtol=1e-4
    end
 
 # [TEST CASE 8]: Smooth division recovers a known ratio
@@ -394,6 +506,7 @@ using Test
 
       # quiet by default
       @test isempty(printed(() -> conjgrad(identity, identity, identity, ones(5), zeros(5); niter=3)))
+      @test isempty(printed(() -> conjgrad!((forward, inp, out) -> (out .= inp), identity, ones(5), zeros(5), zeros(5); niter=3)))
       @test isempty(printed(() -> smooth_division(x, y, [3])))
       @test isempty(printed(() -> local_similarity(x, y, [3])))
       @test isempty(printed(() -> warpscan1(x, y, time, gamma; radius=[3, 1])))
@@ -402,6 +515,7 @@ using Test
 
       # verb=true reports the conjugate-gradient iterations
       @test occursin("iter", printed(() -> conjgrad(identity, identity, identity, ones(5), zeros(5); niter=3, verb=true)))
+      @test occursin("iter", printed(() -> conjgrad!((forward, inp, out) -> (out .= inp), identity, ones(5), zeros(5), zeros(5); niter=3, verb=true)))
       @test occursin("iter", printed(() -> smooth_division(x, y, [3]; verb=true)))
       @test occursin("iter", printed(() -> local_similarity(x, y, [3]; verb=true)))
       @test occursin("iter", printed(() -> warpscan1(x, y, time, gamma; radius=[3, 1], verb=true)))
