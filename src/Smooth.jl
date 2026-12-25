@@ -152,9 +152,12 @@ function smooth!(x::AbstractArray, nb::Array{Int}, der=false)
     dmax = length(nb)
     # loop over dimensions
     for dim in 1:dmax
-        dims = Tuple(d for d in 1:dmax if d != dim)
         rect = nb[dim]
+        if rect <= 1 && !der
+            continue # no smoothing needed for this dimension
+        end
         t = zeros(eltype(x), size(x, dim)+2*rect)
+        dims = Tuple(d for d in 1:dmax if d != dim)
         for inp in eachslice(x; dims=dims)
             smooth!(inp, t, rect, der)
         end

@@ -229,15 +229,21 @@ using Test
       y = copy(a)
       smooth!(y, [4, 3, 2])
       @test y ≈ expected
-      # radius 1 leaves the array unchanged
+      # radius 1 skips the dimension, so the array is exactly unchanged
       y = copy(a)
       smooth!(y, [1, 1, 1])
-      @test y ≈ a
+      @test y == a
       # radius 1 along one axis smooths only along the other
       m = a[:, :, 1]
       y = copy(m)
       smooth!(y, [1, 3])
       @test y ≈ mapslices(row -> smooth(row, 3), m; dims=2)
+      # with der=true, radius 1 is a derivative and must not be skipped
+      @test smooth(x, [1], true) ≈ smooth(x, 1, true)
+      @test !(smooth(x, [1], true) ≈ x)
+      y = copy(m)
+      smooth!(y, [1, 3], true)
+      @test y ≈ mapslices(row -> smooth(row, 3, true), mapslices(col -> smooth(col, 1, true), m; dims=1); dims=2)
       # constants and the total sum are preserved
       y = fill(3.0, 20, 12)
       smooth!(y, [4, 3])
@@ -254,6 +260,17 @@ using Test
       y = Float32.(a)
       smooth!(y, [4, 3, 2])
       @test y ≈ expected rtol=1e-4
+      # dot-product test: smoothing is self-adjoint, ⟨S u, v⟩ = ⟨u, S v⟩,
+      # as conjgrad requires of a shaping operator (including radii larger than the array)
+      for (sz, nb) in (((100,), [5]), ((7,), [9]), ((7,), [40]), ((30, 20), [5, 3]),
+                       ((30, 20), [1, 6]), ((8, 5), [12, 11]), ((20, 12, 6), [4, 3, 2]))
+         u = reshape([sin(1.7i^2) for i in 1:prod(sz)], sz)
+         v = reshape([cos(2.3i^2 + 0.5) for i in 1:prod(sz)], sz)
+         Su, Sv = copy(u), copy(v)
+         smooth!(Su, nb)
+         smooth!(Sv, nb)
+         @test sum(Su .* v) ≈ sum(u .* Sv) atol=1e-12 * sqrt(sum(abs2, u) * sum(abs2, v))
+      end
    end
 
 # [TEST CASE 8]: Smooth division recovers a known ratio
