@@ -1,4 +1,4 @@
-# LocalSignalAttributes
+# LocalSignalAttributes.jl
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://arohatgi29.github.io/LocalSignalAttributes.jl/stable/)
 [![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://arohatgi29.github.io/LocalSignalAttributes.jl/dev/)
@@ -6,11 +6,23 @@
 [![Docs](https://github.com/arohatgi29/LocalSignalAttributes.jl/actions/workflows/Documenter.yml/badge.svg?branch=main)](https://github.com/arohatgi29/LocalSignalAttributes.jl/actions/workflows/Documenter.yml?query=branch%3Amain)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+A Julia package for computing local attributes of signals, such as local frequency and local similarity. Local attributes measure signal characteristics in the neighborhood of each point, rather than instantaneously or over a whole window. They are computed by regularized inversion, with shaping regularization controlling their smoothness.
 
-# LocalSignalAttributes.jl
+- Fomel, S., 2007, Local seismic attributes: *Geophysics*, 72(3), A29–A33.
 
-Local attributes measure signal characteristics not instantaneously at each signal point and not globally across a data window but locally in the neighborhood of each point. We define local attributes with the help of regularized inversion and demonstrate their usefulness for measuring local frequencies of signals and local similarity between different datasets. We use shaping regularization for controlling the locality and smoothness of local attributes. We return to the definition of simple data attributes to learn how to turn them from global to localized measures using linear estimation tools and shaping regularization.
+## Functions
 
+| Function | Purpose |
+|---|---|
+| `local_frequency` | Local frequency of a trace or a 2D section |
+| `local_similarity` | Local similarity between two signals |
+| `smooth_division` | Division regularized by smoothing |
+| `warpscan`, `warpscan1` | Local similarity scan over stretch/squeeze factors (2D and 1D) |
+| `warp1` | Warping with given stretch/squeeze factors |
+| `autopick` | Automatic picking from a scan |
+| `abalance` | Amplitude balancing |
+| `smooth`, `smooth!` | Triangle smoothing |
+| `conjgrad`, `conjgrad!` | Conjugate gradients with shaping regularization |
 
 ## Installation
 
@@ -24,7 +36,7 @@ julia> using LocalSignalAttributes
 
 ## Documentation
 
-https://arohatgi29.github.io/LocalSignalAttributes.jl/dev/
+https://arohatgi29.github.io/LocalSignalAttributes.jl/stable/
 
 More information is available through the Julia package ecosystem:
 https://juliahub.com/ui/Packages/LocalSignalAttributes
