@@ -6,7 +6,9 @@ CurrentModule = LocalSignalAttributes
 
 Documentation for [LocalSignalAttributes](https://github.com/arohatgi29/LocalSignalAttributes.jl).
 
-Local attributes measure signal characteristics not instantaneously at each signal point and not globally across a data window but locally in the neighborhood of each point. We define local attributes with the help of regularized inversion and demonstrate their usefulness for measuring local frequencies of signals and local similarity between different datasets. We use shaping regularization for controlling the locality and smoothness of local attributes. We return to the definition of simple data attributes to learn how to turn them from global to localized measures using linear estimation tools and shaping regularization.
+A Julia package for computing local attributes of signals, such as local frequency and local similarity. Local attributes measure signal characteristics in the neighborhood of each point, rather than instantaneously or over a whole window. They are computed by regularized inversion, with shaping regularization controlling their smoothness.
+
+- Fomel, S., 2007, Local seismic attributes: *Geophysics*, 72(3), A29–A33.
 
 ## Installation
 
